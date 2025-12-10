@@ -1,0 +1,89 @@
+// --- Configuration ---
+const int BUTTON_PIN = 2; // Input pin for the push button (connected to GND)
+const int LED_PIN = 4; // Output pin to control the LED (Standard Logic: HIGH = ON)
+// TARGET_COUNT is no longer 'const' because its value will be randomized.
+int TARGET_COUNT; // The "certain number" (will be a random number between 1 and 6)
+// Debounce delay is 100ms.
+const unsigned long DEBOUNCE_DELAY = 100;
+
+// --- State Variables ---
+int currentCount = 0; // Current count value, starts at 0
+// Tracks the confirmed, debounced state of the button (HIGH=Released, LOW=Pressed)
+int buttonStableState = HIGH;
+// Tracks the raw reading from the previous loop iteration (used only for the debounce check)
+int lastDebounceRead = HIGH;
+unsigned long lastDebounceTime = 0; // The last time the button state was toggled
+
+/**
+* @brief Initializes the digital pins, serial communication, and sets the random target.
+*/
+void setup() {
+// Initialize serial communication for logging the count
+Serial.begin(9600);
+Serial.println("--- Arduino Counter Logic Initialized ---");
+
+// 1. Seed the random number generator
+randomSeed(analogRead(A0));
+
+// 2. Set the random TARGET_COUNT between 1 and 6 (inclusive)
+TARGET_COUNT = random(1, 7);
+
+Serial.print("Random Target Count Set: ");
+Serial.println(TARGET_COUNT);
+
+// Set the LED pin as an output.
+pinMode(LED_PIN, OUTPUT);
+digitalWrite(LED_PIN, LOW); // Start with LED OFF (sending LOW signal)
+
+// Set the button pin as an input with internal pull-up resistor.
+pinMode(BUTTON_PIN, INPUT_PULLUP);
+}
+
+/**
+* @brief The main loop that runs repeatedly.
+* It handles button reading, debouncing, counting, and setting the output pin.
+*/
+void loop() {
+// Read the current state of the button
+int reading = digitalRead(BUTTON_PIN);
+
+// --- Debounce Logic (Detects unstable changes) ---
+// If the raw reading has changed, reset the debounce timer
+if (reading != lastDebounceRead) {
+lastDebounceTime = millis();
+}
+
+// Check if enough time has passed since the last change (state is stable)
+if ((millis() - lastDebounceTime) > DEBOUNCE_DELAY) {
+
+// --- Edge Detection ---
+// Check if the stable state is different from the last confirmed stable state
+if (reading != buttonStableState) {
+// Since it's stable, update the confirmed state
+buttonStableState = reading;
+
+// CRITICAL CHECK: Did the stable state just transition to LOW (a PRESS)?
+if (buttonStableState == LOW) {
+
+// --- Counting Logic (Only executes once per confirmed press) ---
+if (currentCount < TARGET_COUNT) {
+
+currentCount++;
+Serial.print("Button Pressed. Current Count: ");
+Serial.println(currentCount);
+
+// Check if the newly increased count has reached the target
+if (currentCount == TARGET_COUNT) {
+Serial.print("Target Count Reached at: ");
+Serial.println(TARGET_COUNT);
+Serial.println("Setting Pin 4 HIGH (LED ON).");
+digitalWrite(LED_PIN, HIGH);
+}
+}
+}
+}
+}
+
+// Save the current raw reading for the next loop's debounce check
+lastDebounceRead = reading;
+}
